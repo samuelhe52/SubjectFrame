@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>CaptionCrop · Pair review</title>
+<style>
+:root {
+  color-scheme: dark;
+  --ink: #f2f3f3; --muted: #abb2bc; --line: #333a42; --panel: #1b2026;
+  --mint: #a5f1cf; --amber: #ffd29d;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--ink); background: #101316; accent-color: var(--mint);
+}
+* { box-sizing: border-box }
+body { max-width: 1440px; margin: auto; padding: 0 clamp(14px, 3vw, 48px) 24px }
+h1, h2, p { margin: 0 }
+h1 { font-size: 19px; letter-spacing: -.7px }
+h2 { font-size: 21px; letter-spacing: -.55px }
+p, footer, label, output { font-size: 13px; color: var(--muted) }
+button, select {
+  font: inherit; font-weight: 550; font-size: 13px; cursor: pointer; color: inherit;
+  border-radius: 9px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line);
+}
+button:disabled { opacity: .42; cursor: default }
+button:not(:disabled):hover, select:hover { background-color: #303840 }
+button[aria-pressed=true], button[aria-pressed=true]:hover { background: var(--mint); color: #12392c }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px }
+svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
+header, nav, .row, #filters, footer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+header, nav, footer { justify-content: space-between }
+header { min-height: 68px; border-bottom: 1px solid var(--line) }
+#logo { width: 28px; height: 28px; color: var(--mint); stroke-width: 2.2 }
+#progress { font-variant-numeric: tabular-nums }
+progress { width: clamp(90px, 15vw, 220px); height: 6px; border: 0; border-radius: 10px; overflow: hidden; background: var(--line) }
+progress::-webkit-progress-bar { background: var(--line) }
+progress::-webkit-progress-value { background: var(--mint) }
+progress::-moz-progress-bar { background: var(--mint) }
+#export { color: var(--mint); gap: 7px }
+#filters { gap: 8px; margin: 16px 0 24px }
+select { height: 37px; padding: 0 7px; min-width: 0 }
+label { gap: 6px; cursor: pointer }
+input { margin: 0; cursor: pointer }
+#differences { margin-left: auto; color: var(--ink) }
+nav { margin-bottom: 14px }
+#meta { font-size: 13px; font-weight: 550; color: var(--mint); margin-top: 3px }
+#status { color: var(--amber) }
+kbd { font: inherit; font-size: 12px; border-radius: 5px; border: 1px solid #89919b66; padding: 2px 5px; margin-left: 6px }
+#board {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 2vw, 30px);
+  --height: clamp(300px, 100svh - 378px, 580px); min-height: calc(var(--height) + 30px); align-items: center;
+}
+.card { width: min(100%, calc(var(--ratio) * var(--height))); margin-inline: auto }
+.card:first-child { margin-right: 0 }
+.card:last-child { margin-left: 0 }
+.heading { font-size: 13px; font-weight: 600; margin: 0 0 8px; text-align: center }
+.picture, .source {
+  position: relative; isolation: isolate; overflow: hidden; display: block; padding: 0;
+  width: 100%; aspect-ratio: var(--ratio); background-color: #090b0d; border-radius: 13px; border: 0;
+}
+.picture:hover, .source:hover { outline: 2px solid #d5f6e8; outline-offset: 3px }
+.photo { position: absolute; width: 100%; height: 100%; pointer-events: none }
+.shade { position: absolute; inset: 0 }
+.caption { position: absolute; filter: drop-shadow(0 1px 2px #0006) }
+.show-bounds .caption, .footprint { outline: 1.5px dashed var(--amber); outline-offset: 1px }
+#choices { display: grid; grid-template-columns: 1.45fr 1fr 1fr 1.45fr; gap: 9px; max-width: 680px; margin: 18px auto 12px }
+#choices button { font-size: 15px; padding: 12px 4px }
+#choices button:first-child, #choices button:last-child { background: #1c3932; border-color: #395c51; color: var(--mint) }
+#choices button:hover { background: #35414b }
+#choices button:first-child:hover, #choices button:last-child:hover { background: #275447 }
+#choices button[aria-pressed=true] { outline: 2px solid var(--mint); outline-offset: 2px }
+#guide, #empty { text-align: center }
+#empty { border: 1px dashed var(--line); padding: 10vh 16px; border-radius: 14px }
+#inspection { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: center; background: var(--panel); padding: 18px; border-radius: 16px; margin-top: 20px }
+#inspection .row + p, #inspection p + label { margin-top: 12px }
+.source { width: min(100%, calc(var(--ratio) * 260px)); margin: auto; border-radius: 7px; cursor: zoom-in }
+.source .photo { inset: 0 }
+.window { position: absolute; outline: 2px solid var(--mint); outline-offset: -2px; box-shadow: 0 0 0 3000px #080b10b0 }
+.footprint { position: absolute; background: #ffb03b36 }
+#details { font-variant-numeric: tabular-nums }
+footer { margin: 20px auto 0; border-top: 1px solid var(--line); padding-top: 14px; font-size: 12px }
+#storage.warning { color: var(--amber) }
+dialog { padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; width: fit-content; max-width: 97vw }
+dialog::backdrop { background: #07090bdd }
+dialog .source { width: min(90vw, calc(var(--ratio) * 78vh)); cursor: zoom-out }
+dialog .row { justify-content: space-between; margin-bottom: 12px }
+[hidden] { display: none !important }
+@media(max-width: 980px) {
+  #differences { margin-left: 0 }
+  #filters { margin-bottom: 16px }
+}
+@media(max-width: 730px) {
+  header { padding: 12px 0 }
+  #progress { order: 3; width: 100% }
+  progress { flex: 1 }
+  #filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #method, #differences { grid-column: 1/-1 }
+  #board { min-height: 0; --height: 45svh }
+  #choices { gap: 6px }
+  #choices button { font-size: 14px }
+  #inspection { grid-template-columns: 1fr; gap: 14px }
+  .heading { font-size: 12px }
+  .picture { border-radius: 8px }
+  kbd { display: none }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <svg id="logo" viewBox="0 0 28 28" aria-hidden="true"><path d="M7 2v19h19M2 7h19v19"/><circle cx="14" cy="14" r="2.6" fill="currentColor" stroke="none"/></svg>
+    <h1>CaptionCrop</h1>
+  </div>
+  <div class="row" id="progress"><progress id="bar" aria-label="Queue progress"></progress><output id="position"></output></div>
+  <button class="row" id="export" disabled title="Download all decisions across filters as JSON">
+    <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+    Export JSON <span id="count">0</span>
+  </button>
+</header>
+<main>
+  <section id="filters" aria-label="Queue filters">
+    <select id="method" aria-label="Method comparison">
+      <option value="">B vs E, F or G</option>
+      <option value="E">B vs E · Move caption</option>
+      <option value="F">B vs F · Small shift</option>
+      <option value="G">B vs G · Both</option>
+      <option value="H">G vs H · Text hint only</option>
+    </select>
+    <select id="kind" aria-label="Artwork type">
+      <option value="">All artwork</option><option value="poster">Posters</option><option value="backdrop">Backdrops</option>
+    </select>
+    <select id="format" aria-label="Format">
+      <option value="">All formats</option><option value="square">Square</option><option value="strip">Three Picks</option><option value="portrait">9:16</option>
+    </select>
+    <select id="language" aria-label="Caption language">
+      <option value="">All languages</option><option value="en">English</option><option value="ja" lang="ja">日本語</option><option value="zh-Hans" lang="zh-Hans">简体中文</option>
+    </select>
+    <select id="length" aria-label="Caption length">
+      <option value="">All lengths</option><option value="short">Short</option><option value="long">Long</option>
+    </select>
+    <label class="row" id="differences"><input type="checkbox" id="distinct" checked>Differences only</label>
+  </section>
+  <nav aria-label="Pair controls">
+    <div aria-live="polite"><h2 id="question">Which crop works better?</h2><p id="meta"></p></div>
+    <div class="row">
+      <span id="status"></span>
+      <button id="back">Back <kbd>B</kbd></button>
+      <button id="next" hidden>Next</button>
+      <button id="shuffle">Shuffle</button>
+      <button id="reveal">Reveal <kbd>R</kbd></button>
+    </div>
+  </nav>
+  <p id="empty" hidden></p>
+  <section id="trial" aria-label="Compare crops">
+    <div id="board"></div>
+    <div id="choices" role="group" aria-label="Preference">
+      <button value="left">Left <kbd>←</kbd></button>
+      <button value="tie">Tie <kbd>↓</kbd></button>
+      <button value="skip">Skip <kbd>S</kbd></button>
+      <button value="right">Right <kbd>→</kbd></button>
+    </div>
+    <p id="guide">Check framing, faces and caption legibility. Select a crop to inspect its source <kbd>1</kbd><kbd>2</kbd></p>
+    <section id="inspection" aria-label="Inspect original artwork" hidden>
+      <button class="source" id="source" aria-label="Enlarge source"></button>
+      <div>
+        <div class="row"><button id="left">Left</button><button id="right">Right</button><button id="dismiss">Close source</button></div>
+        <p id="details"></p>
+        <label class="row"><input type="checkbox" id="bounds">Show caption bounds</label>
+      </div>
+    </section>
+  </section>
+</main>
+<footer>
+  <span>Differences only: a different caption corner or a shift of at least 2% of the frame. Identical alternatives share a vote.</span>
+  <span id="storage">Saved in this browser · Export includes all filters</span>
+</footer>
+<dialog id="zoom" aria-labelledby="zoomTitle">
+  <div class="row"><h2 id="zoomTitle"></h2><button id="close">Close</button></div>
+  <button class="source" id="enlarged" aria-label="Close enlarged source"></button>
+</dialog>
+<script id="gallery" type="application/json"><!--GALLERY--></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const { id, formats, images } = JSON.parse($('gallery').textContent);
+const methods = { B: 'Original widget', E: 'Move caption', F: 'Small shift', G: 'Both', H: 'Both + text hint' };
+const labels = { square: 'Square', strip: 'Three Picks', portrait: '9:16' };
+const languages = { en: 'English', ja: '日本語', 'zh-Hans': '简体中文' };
+const corners = ['Bottom left', 'Bottom right', 'Top left', 'Top right'];
+const choices = { left: 'Left', right: 'Right', tie: 'Tie', skip: 'Skipped' };
+const pressed = (node, active) => node.setAttribute('aria-pressed', active);
+const storageKey = `CaptionCrop:pair-review:${id}`;
+let saved;
+try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch { /* File URLs can disallow storage. */ }
+const votes = new Map(saved?.votes);
+const exposed = new Set(saved?.exposed);
+const filters = Array.from($('filters').querySelectorAll('select'));
+if (saved) {
+  for (const filter of filters) filter.value = saved.filters[filter.id];
+  $('distinct').checked = saved.distinct;
+}
+let seed = saved?.seed ?? Math.floor(Math.random() * 2**32);
+function save() {
+  if ($('storage').classList.contains('warning')) return;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({
+      seed, filters: Object.fromEntries(filters.map(filter => [filter.id, filter.value])),
+      distinct: $('distinct').checked, votes: [...votes], exposed: [...exposed]
+    }));
+  } catch {
+    $('storage').className = 'warning';
+    $('storage').textContent = 'Local save unavailable · Export before closing';
+  }
+}
+
+// The side assignment depends on the gallery, never on filtering, queue order or vote history.
+function randomStream(state) {
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2**32;
+  };
+}
+let gallerySeed = 0;
+for (const char of id) gallerySeed = Math.imul(gallerySeed, 31) + char.charCodeAt(0);
+const side = randomStream(gallerySeed);
+const pairs = [];
+function identical(a, b) {
+  return a.captionIndex === b.captionIndex && a.rect.every((v, i) => v === b.rect[i]);
+}
+function differs(a, b) {
+  if (a.captionIndex !== b.captionIndex) return true;
+  const [x, y, w, h] = a.rect;
+  return Math.max(Math.abs(b.rect[0] - x) / w, Math.abs(b.rect[1] - y) / h) >= .02 - 1e-12;
+}
+images.forEach(({ crops }, image) => {
+  for (const [format, variants] of Object.entries(crops)) {
+    for (const [caption, results] of Object.entries(variants)) {
+      function add(base, alternatives) {
+        const distinct = differs(results[base], results[alternatives[0]]);
+        const flipped = side() < .5;
+        pairs.push({ key: pairs.length, image, format, caption, distinct,
+          left: flipped ? alternatives : base, right: flipped ? base : alternatives });
+      }
+      const groups = [];
+      for (const method of 'EFG') {
+        const index = groups.findIndex(group => identical(results[group[0]], results[method]));
+        if (index < 0) groups.push(method);
+        else groups[index] += method;
+      }
+      for (const group of groups) add('B', group);
+      add('G', 'H');
+    }
+  }
+});
+
+let queue, cursor, reviewed, current, revealed, focus;
+function makeQueue() {
+  const method = $('method').value;
+  const kind = $('kind').value, format = $('format').value;
+  const language = $('language').value, length = $('length').value;
+  const distinct = $('distinct').checked;
+  function matches(pair) {
+    const hint = pair.left === 'H' || pair.right === 'H';
+    return (method === 'H' ? hint : !hint && (pair.left.includes(method) || pair.right.includes(method)))
+      && (!distinct || pair.distinct) && (!kind || images[pair.image].kind === kind)
+      && (!format || pair.format === format) && (!language || pair.caption.startsWith(language + '-'))
+      && (!length || pair.caption.endsWith('-' + length));
+  }
+  const random = randomStream(seed);
+  function shuffle(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+  }
+  // Keep past answers in review order. Deal one random case per artwork per round.
+  queue = [];
+  for (const key of votes.keys()) if (matches(pairs[key])) queue.push(pairs[key]);
+  reviewed = cursor = queue.length;
+  const groups = images.map(() => []);
+  for (const pair of pairs) if (matches(pair)) groups[pair.image].push(pair);
+  for (const group of groups) shuffle(group);
+  let active = groups.filter(group => group.length);
+  let previousImage;
+  while (active.length) {
+    shuffle(active);
+    if (active.length > 1 && active[0][0].image === previousImage) {
+      [active[0], active[1]] = [active[1], active[0]];
+    }
+    for (const group of active) {
+      const pair = group.pop();
+      // Skip answered pairs only after scheduling so a reload preserves the remaining order.
+      previousImage = pair.image;
+      if (!votes.has(pair.key)) queue.push(pair);
+    }
+    active = active.filter(group => group.length);
+  }
+  save();
+  render();
+}
+
+const photo = new Image();
+photo.className = 'photo';
+photo.alt = '';
+function element(tag, className) {
+  const node = document.createElement(tag);
+  node.className = className;
+  return node;
+}
+function place(node, [x, y, width, height]) {
+  Object.assign(node.style, { left: `${100*x}%`, top: `${100*y}%`, width: `${100*width}%`, height: `${100*height}%` });
+  return node;
+}
+function selection(pair, side) {
+  return images[pair.image].crops[pair.format][pair.caption][pair[side][0]];
+}
+function label(side) {
+  if (!revealed) return choices[side];
+  const names = [...current[side]].map(key => `${key} · ${methods[key]}`);
+  return `${choices[side]} — ${names.join(' = ')}`;
+}
+function picture(side) {
+  const data = formats[current.format];
+  const { rect: [x, y, w, h], captionIndex } = selection(current, side);
+  const node = element('button', 'picture');
+  // Invert the supplied source rectangle into CSS image coordinates. No selection runs here.
+  node.append(place(photo.cloneNode(), [-x/w, -y/h, 1/w, 1/h]));
+  const caption = data.captions[current.caption];
+  const box = caption.boxes[captionIndex];
+  const shade = element('span', 'shade');
+  const top = captionIndex >= 2;
+  const edge = 100 * (top ? box[1] + box[3] : 1 - box[1]);
+  shade.style.background = `linear-gradient(to ${top ? 'bottom' : 'top'}, #000c, #0008 ${edge}%, transparent ${edge + 32}%)`;
+  const text = place(element('img', 'caption'), box);
+  text.src = `data:image/png;base64,${caption.png}`;
+  text.alt = caption.text;
+  node.append(shade, text);
+  node.onclick = () => inspect(side);
+  return node;
+}
+function inspect(side) {
+  focus = side;
+  const image = images[current.image];
+  const { rect, captionIndex } = selection(current, side);
+  const frame = place(element('span', 'window'), rect);
+  if ($('bounds').checked) {
+    frame.append(place(element('span', 'footprint'), formats[current.format].captions[current.caption].boxes[captionIndex]));
+  }
+  $('source').style.setProperty('--ratio', image.width / image.height);
+  $('source').replaceChildren(photo.cloneNode(), frame);
+  pressed($('left'), side === 'left');
+  pressed($('right'), side === 'right');
+  const percent = Math.round(rect[2] * rect[3] * 100);
+  $('details').textContent = `${image.width} × ${image.height} · ${percent}% visible · ${corners[captionIndex]}`;
+  $('inspection').hidden = false;
+  $('inspection').scrollIntoView({ block: 'nearest' });
+}
+function closeSource() {
+  $('inspection').hidden = true;
+  $('source').replaceChildren();
+  $('bounds').checked = false;
+  document.body.classList.remove('show-bounds');
+}
+function drawPair() {
+  const { width, height } = formats[current.format];
+  $('board').style.setProperty('--ratio', width / height);
+  $('board').replaceChildren();
+  for (const side of ['left', 'right']) {
+    const card = element('section', 'card');
+    card.append(element('div', 'heading'), picture(side));
+    $('board').append(card);
+  }
+  updateLabels();
+}
+function updateLabels() {
+  for (const [i, side] of ['left', 'right'].entries()) {
+    const card = $('board').children[i];
+    const title = label(side);
+    card.querySelector('.heading').textContent = title;
+    card.querySelector('.picture').setAttribute('aria-label', `Inspect ${title}`);
+  }
+  $('reveal').firstChild.textContent = revealed ? 'Hide names ' : 'Reveal ';
+  const image = images[current.image];
+  const hint = image.hasEmbeddedText == null ? 'unknown' : image.hasEmbeddedText ? 'yes' : 'no';
+  const split = current.caption.lastIndexOf('-');
+  const caption = `${languages[current.caption.slice(0, split)]} · ${current.caption.slice(split + 1)}`;
+  $('meta').textContent = `${image.kind === 'poster' ? 'Poster' : 'Backdrop'} #${current.image + 1} · ${labels[current.format]} · ${caption}`
+    + (revealed ? ` · Embedded text: ${hint}` : exposed.has(current.key) ? ' · Previously revealed' : '');
+}
+function render() {
+  closeSource();
+  const lastImage = current?.image;
+  current = queue[cursor];
+  revealed = false;
+  const vote = current && votes.get(current.key);
+  $('bar').max = queue.length || 1;
+  $('bar').value = reviewed;
+  $('position').textContent = `${reviewed} / ${queue.length} reviewed`;
+  $('back').disabled = !cursor;
+  $('next').hidden = !vote;
+  $('shuffle').disabled = queue.length - reviewed < 2;
+  $('reveal').hidden = !current;
+  $('status').textContent = vote ? `Recorded: ${choices[vote.choice]}` : '';
+  $('count').textContent = votes.size;
+  $('export').disabled = !votes.size;
+  $('trial').hidden = !current;
+  $('empty').hidden = !!current;
+  if (!current) {
+    $('question').textContent = queue.length ? 'Queue complete' : 'No matching pairs';
+    $('meta').textContent = '';
+    $('empty').textContent = queue.length ? 'Go back to revise a decision, change filters or export all decisions.'
+      : 'Try other filters or turn off Differences only to inspect tiny shifts and identical crops.';
+    return;
+  }
+  $('question').textContent = 'Which crop works better?';
+  if (lastImage !== current.image) photo.src = `data:image/jpeg;base64,${images[current.image].jpeg}`;
+  drawPair();
+  for (const button of $('choices').children) pressed(button, button.value === vote?.choice);
+}
+function choose(choice) {
+  if (!votes.has(current.key)) reviewed++;
+  votes.set(current.key, { choice, blind: !exposed.has(current.key) });
+  save();
+  cursor++;
+  render();
+}
+$('filters').onchange = makeQueue;
+$('shuffle').onclick = () => { seed = Math.floor(Math.random() * 2**32); makeQueue(); };
+$('back').onclick = () => { cursor--; render(); };
+$('next').onclick = () => { cursor++; render(); };
+for (const button of $('choices').children) button.onclick = () => choose(button.value);
+$('reveal').onclick = () => {
+  revealed = !revealed;
+  if (revealed) { exposed.add(current.key); save(); }
+  updateLabels();
+};
+$('left').onclick = () => inspect('left');
+$('right').onclick = () => inspect('right');
+$('dismiss').onclick = closeSource;
+$('bounds').onchange = () => {
+  document.body.classList.toggle('show-bounds', $('bounds').checked);
+  inspect(focus);
+};
+$('source').onclick = () => {
+  $('zoomTitle').textContent = `${label(focus)} · ${labels[current.format]}`;
+  $('enlarged').style.setProperty('--ratio', images[current.image].width / images[current.image].height);
+  $('enlarged').replaceChildren(...Array.from($('source').children, child => child.cloneNode(true)));
+  $('zoom').showModal();
+};
+$('enlarged').onclick = $('close').onclick = () => $('zoom').close();
+$('zoom').onclose = () => $('enlarged').replaceChildren();
+$('export').onclick = () => {
+  const decisions = Array.from(votes, ([key, vote]) => {
+    const pair = pairs[key];
+    const { kind, hasEmbeddedText } = images[pair.image];
+    const crop = side => ({ methods: [...pair[side]], ...selection(pair, side) });
+    return { image: pair.image + 1, kind, hasEmbeddedText: hasEmbeddedText ?? null,
+      format: pair.format, caption: pair.caption, distinct: pair.distinct,
+      left: crop('left'), right: crop('right'), ...vote };
+  });
+  const data = JSON.stringify({ id, methods, votes: decisions }, null, 2);
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  link.download = 'crop-preferences.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || $('zoom').open || event.target.matches('select')) return;
+  const key = event.key.toLowerCase();
+  const choice = { arrowleft: 'left', arrowright: 'right', arrowdown: 'tie', t: 'tie', s: 'skip' }[key];
+  if (event.repeat) return;
+  if (key === 'b' || key === 'backspace') $('back').click();
+  else if (!current) return;
+  else if (choice) choose(choice);
+  else if (key === '1' || key === '2') inspect(key === '1' ? 'left' : 'right');
+  else if (key === 'escape') closeSource();
+  else if (key === 'r') $('reveal').click();
+  else return;
+  event.preventDefault();
+});
+makeQueue();
+</script>
+</body>
+</html>
