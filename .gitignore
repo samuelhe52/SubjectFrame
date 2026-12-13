@@ -1,0 +1,13 @@
+.build/
+.swiftpm/
+.worktrees/
+.DS_Store
+*.xcuserstate
+xcuserdata/
+*.heic
+*.jpg
+*.jpeg
+*.png
+*.html
+!Examples/CropGallery/Sources/CropGallery/Gallery.html
+crop-judgments*.json
