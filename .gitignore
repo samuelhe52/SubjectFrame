@@ -9,5 +9,5 @@ xcuserdata/
 *.jpeg
 *.png
 *.html
-!Examples/CropGallery/Sources/CropGallery/Gallery.html
 crop-judgments*.json
+crop-preferences*.json

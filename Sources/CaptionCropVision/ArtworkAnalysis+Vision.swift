@@ -19,11 +19,8 @@ extension ArtworkAnalysis {
 
   /// Run once off the main thread on a bitmap in display orientation. A successful analysis
   /// can be empty. A failed Vision request throws so callers can choose whether to cache it.
-  /// Set `includeAttentionGrid` to false for profile-only framing. When a source reports
-  /// lettering, pass `hasEmbeddedText: true` to locate it. Unknown and false skip detection.
-  public static func analyze(
-    _ image: CGImage, includeAttentionGrid: Bool = true, hasEmbeddedText: Bool? = nil
-  ) throws -> Self {
+  /// Set `includeAttentionGrid` to false to save space when the caption position is fixed.
+  public static func analyze(_ image: CGImage, includeAttentionGrid: Bool = true) throws -> Self {
     let objects = VNGenerateObjectnessBasedSaliencyImageRequest()
     objects.revision = VNGenerateObjectnessBasedSaliencyImageRequestRevision1
     // Only objectness needs revision 1. The attention model uses Vision's current default.
@@ -38,21 +35,8 @@ extension ArtworkAnalysis {
     let signals = attention.results?.first.flatMap {
       Self.signals($0.pixelBuffer, includeGrid: includeAttentionGrid)
     }
-    var regions: [CGRect]?
-    if hasEmbeddedText == true {
-      // This optional request must not discard a successful composition analysis.
-      let text = VNDetectTextRectanglesRequest()
-      if (try? handler.perform([text])) != nil {
-        regions = text.results?.map { result in
-          var box = result.boundingBox
-          box.origin.y = 1 - box.maxY
-          return box
-        }
-      }
-    }
     return Self(
-      subjects: subjects, attention: signals?.grid, columns: signals?.columns, rows: signals?.rows,
-      textRegions: regions)
+      subjects: subjects, attention: signals?.grid, columns: signals?.columns, rows: signals?.rows)
   }
 
   private static func thumbnail(_ image: CGImage) throws -> CGImage {

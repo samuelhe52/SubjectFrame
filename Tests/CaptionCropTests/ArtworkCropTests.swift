@@ -35,39 +35,16 @@ struct ArtworkCropTests {
     }
   }
 
-  @Test func correctionIsOptInAndCannotTradeVisibleSubjectsForClearance() {
-    let left = CGRect(x: 0, y: 0.65, width: 0.25, height: 0.35)
+  @Test func alternativesMoveOnlyTheCaptionWithinTheChosenCrop() {
     let analysis = ArtworkAnalysis(attention: map((12, 29)))
     let plain = analysis.crop(imageSize: wide, frameSize: square)
     let fixed = analysis.crop(imageSize: wide, frameSize: square, captions: [left])
-    let corrected = analysis.crop(
-      imageSize: wide, frameSize: square, captions: [left], allowReframing: true)
-    let adaptive = analysis.crop(
-      imageSize: wide, frameSize: square, captions: [left, right], allowReframing: true)
+    let adaptive = analysis.crop(imageSize: wide, frameSize: square, captions: [left, right])
     #expect(fixed.rect == plain.rect)
-    #expect(corrected.offset(in: square).width > 0)
-    #expect(corrected.offset(in: square).width <= square.width * 0.06 + 1e-8)
+    #expect(fixed.captionIndex == 0)
+    #expect(adaptive.rect == fixed.rect)
     #expect(adaptive.captionIndex == 1)
-    #expect(adaptive.rect == plain.rect)
-    // Keep the same composition anchor, but put another subject on its trailing edge.
-    let protected = ArtworkAnalysis(
-      attention: map((12, 29), (25, 15)), columns: Data(repeating: 0, count: 34))
-    #expect(
-      protected.crop(imageSize: wide, frameSize: square, captions: [left], allowReframing: true)
-        .rect == plain.rect)
-  }
-
-  @Test func embeddedTextCanMoveTheLabelWithoutReframing() throws {
-    let occupied = ArtworkAnalysis(textRegions: [left])
-    let restored = try JSONDecoder().decode(
-      ArtworkAnalysis.self, from: JSONEncoder().encode(occupied))
-    for (analysis, expected) in [
-      (restored, 1), (ArtworkAnalysis(), 0), (ArtworkAnalysis(textRegions: []), 0),
-    ] {
-      let result = analysis.crop(imageSize: square, frameSize: square, captions: [left, right])
-      #expect(result.captionIndex == expected)
-      #expect(result.rect == CGRect(x: 0, y: 0, width: 1, height: 1))
-    }
+    #expect(analysis.crop(imageSize: wide, frameSize: square, captions: []) == plain)
   }
 
   @Test func verticalCropRespectsBottomTextAndIgnoresLoneBoxConfidence() {
@@ -85,6 +62,14 @@ struct ArtworkCropTests {
         captioned.rect
           == analysis.crop(imageSize: image, frameSize: square, hasBottomCaption: true).rect)
     }
+
+    // Even at the bottommost crop the subject sits under the label. Move the label, not the crop.
+    let low = ArtworkAnalysis(attention: map((16, 28)))
+    let top = CGRect(x: 0, y: 0, width: 1, height: 0.3)
+    let moved = low.crop(imageSize: image, frameSize: square, captions: [bottom, top])
+    #expect(moved.captionIndex == 1)
+    #expect(
+      moved.rect == low.crop(imageSize: image, frameSize: square, hasBottomCaption: true).rect)
   }
 
   @Test func groupIsProtectedBeforeAttentionIncludingWithCaptions() throws {

@@ -30,19 +30,15 @@ public struct ArtworkAnalysis: Codable, Equatable, Sendable {
   /// preserve the original composition even when a lower-intensity region rounds to zero.
   public let columns: Data?
   public let rows: Data?
-  /// Detected lettering in normalized source coordinates, nil when not requested or unavailable.
-  public let textRegions: [CGRect]?
 
   /// Supply observations or use CaptionCropVision. With no observations, aspect fill is centered.
   public init(
-    subjects: [Subject] = [], attention: Data? = nil, columns: Data? = nil, rows: Data? = nil,
-    textRegions: [CGRect]? = nil
+    subjects: [Subject] = [], attention: Data? = nil, columns: Data? = nil, rows: Data? = nil
   ) {
     self.subjects = subjects
     self.attention = attention
     self.columns = columns
     self.rows = rows
-    self.textRegions = textRegions
   }
 
   package static func quantize(_ values: [Float]) -> Data? {

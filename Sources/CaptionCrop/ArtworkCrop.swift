@@ -106,79 +106,47 @@ extension ArtworkAnalysis {
     }
   }
 
-  /// Alternatives are normalized to the frame, top left first in coordinate space. The
-  /// first rectangle sets the preferred position and whether the composition reserves bottom space.
-  /// By default only the label can move. Optional corrections are bounded to 6% of the viewport.
-  public func crop(
-    imageSize: CGSize, frameSize: CGSize, captions: [CGRect], allowReframing: Bool = false
-  ) -> ArtworkCrop {
+  /// Choose one caption position from normalized frame rectangles with a top-left origin.
+  /// The first position sets the framing: a center in the lower half requests bottom space.
+  /// Alternatives never move the image. Without an attention grid the first position wins.
+  public func crop(imageSize: CGSize, frameSize: CGSize, captions: [CGRect]) -> ArtworkCrop {
     guard let first = captions.first else {
       return crop(imageSize: imageSize, frameSize: frameSize)
     }
     let base = crop(imageSize: imageSize, frameSize: frameSize, hasBottomCaption: first.midY >= 0.5)
       .rect
     let preferred = ArtworkCrop(rect: base, captionIndex: 0)
-    let canShift = allowReframing && base != Self.unit
-    guard captions.count > 1 || canShift, imageSize.width > 0, imageSize.height > 0,
-      frameSize.width > 0, frameSize.height > 0
+    guard captions.count > 1, imageSize.width > 0, imageSize.height > 0,
+      frameSize.width > 0, frameSize.height > 0,
+      let attention, attention.count == Self.gridSize * Self.gridSize
     else { return preferred }
-    let grid = attention?.count == Self.gridSize * Self.gridSize ? attention : nil
-    guard grid != nil || textRegions?.isEmpty == false else { return preferred }
-    let mass = Self.weight(in: base, grid: grid)
-    func interference(_ rect: CGRect, _ label: CGRect) -> CGFloat {
+
+    func covered(_ label: CGRect) -> CGFloat {
       let box = CGRect(
-        x: rect.minX + rect.width * label.minX, y: rect.minY + rect.height * label.minY,
-        width: rect.width * label.width, height: rect.height * label.height
-      ).intersection(rect)
-      guard !box.isEmpty else { return 0 }
-      var cost = mass > 0 ? Self.weight(in: box, grid: grid) / mass : 0
-      if let textRegions {
-        // Avoid stacking captions, without teaching the crop to chase a poster logo.
-        var overlap: CGFloat = 0
-        for text in textRegions {
-          let hit = box.intersection(text)
-          if !hit.isEmpty { overlap += hit.width * hit.height }
-        }
-        cost += 0.25 * min(1, overlap / (box.width * box.height))
-      }
-      return cost
+        x: base.minX + base.width * label.minX, y: base.minY + base.height * label.minY,
+        width: base.width * label.width, height: base.height * label.height
+      ).intersection(base)
+      return box.isEmpty ? 0 : Self.weight(in: box, grid: attention)
     }
 
-    // Leave a good composition alone. Require a material reduction in obscured attention.
-    var bestCost = interference(base, first) - 0.025
-    guard bestCost > 0 else { return preferred }
-    var best = preferred
-    func consider(_ rect: CGRect, penalty: CGFloat) {
-      for i in captions.indices where i != 0 || rect != base {
-        let cost = interference(rect, captions[i]) + penalty
-        if cost < bestCost {
-          bestCost = cost
-          best = ArtworkCrop(rect: rect, captionIndex: i)
-        }
+    // Switch only if the alternative clears more than 2.5% of the visible attention.
+    let initial = covered(first)
+    guard initial > 0 else { return preferred }
+    var bestWeight = initial - 0.025 * Self.weight(in: base, grid: attention)
+    var bestIndex = 0
+    for index in 1..<captions.count {
+      if bestWeight <= 0 { break }
+      let weight = covered(captions[index])
+      if weight < bestWeight {
+        bestWeight = weight
+        bestIndex = index
       }
     }
-    consider(base, penalty: 0)
-    guard canShift, bestCost > 0, mass > 0 else { return best }
-    let group = self.group
-    let horizontal = base.width < 1
-    if let group, horizontal ? group.width <= base.width : group.height <= base.height {
-      return best
-    }
-    for step in [1, -1, 2, -2, 3, -3] {
-      let shift = CGFloat(step) * 0.02
-      let rect = base.offsetBy(
-        dx: horizontal ? shift * base.width : 0, dy: horizontal ? 0 : shift * base.height)
-      guard Self.unit.contains(rect), Self.weight(in: rect, grid: grid) >= mass * 0.99 else {
-        continue
-      }
-      consider(rect, penalty: abs(shift) * 0.5)
-    }
-    return best
+    return ArtworkCrop(rect: base, captionIndex: bestIndex)
   }
 
   /// Integrate only cells touched by the rectangle, including fractional edge cells.
-  private static func weight(in rect: CGRect, grid: Data?) -> CGFloat {
-    guard let grid else { return 0 }
+  private static func weight(in rect: CGRect, grid: Data) -> CGFloat {
     let scale = CGFloat(gridSize)
     let left = rect.minX * scale
     let right = rect.maxX * scale
