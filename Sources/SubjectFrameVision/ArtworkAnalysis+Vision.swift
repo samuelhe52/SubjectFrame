@@ -1,11 +1,11 @@
 //
 //  ArtworkAnalysis+Vision.swift
-//  AniShelf
+//  SubjectFrame
 //
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/13.
 //
 
-import CaptionCrop
+import SubjectFrame
 import Foundation
 import Vision
 

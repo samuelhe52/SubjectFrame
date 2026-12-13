@@ -1,6 +1,6 @@
 //
 //  ArtworkAnalysis.swift
-//  AniShelf
+//  SubjectFrame
 //
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/13.
 //
@@ -31,7 +31,7 @@ public struct ArtworkAnalysis: Codable, Equatable, Sendable {
   public let columns: Data?
   public let rows: Data?
 
-  /// Supply observations or use CaptionCropVision. With no observations, aspect fill is centered.
+  /// Supply observations or use SubjectFrameVision. With no observations, aspect fill is centered.
   public init(
     subjects: [Subject] = [], attention: Data? = nil, columns: Data? = nil, rows: Data? = nil
   ) {

@@ -1,6 +1,6 @@
 //
 //  ArtworkCrop.swift
-//  AniShelf
+//  SubjectFrame
 //
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/13.
 //

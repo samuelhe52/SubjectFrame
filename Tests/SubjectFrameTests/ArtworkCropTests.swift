@@ -1,16 +1,16 @@
 //
 //  ArtworkCropTests.swift
-//  AniShelf
+//  SubjectFrame
 //
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/13.
 //
 
-import CaptionCrop
+import SubjectFrame
 import CoreVideo
 import Foundation
 import Testing
 
-@testable import CaptionCropVision
+@testable import SubjectFrameVision
 
 struct ArtworkCropTests {
   private let square = CGSize(width: 200, height: 200)
