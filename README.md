@@ -1,68 +1,108 @@
 # SubjectFrame
 
-Keep the subject in view when an image fills a frame. SubjectFrame uses Apple Vision to find important regions on device. Analyze an image once, then reuse the result for a square thumbnail, a wide banner or a full-screen backdrop. Your app draws the image and can optionally ask where to place a label.
+**Aspect fill for Swift.** The subject doesn't have to be in the middle.
 
-## Widget comparisons
+![Hiroshige's original print alongside two crops. Centering cuts off the pheasant's head. SubjectFrame shifts the crop up at the same scale.](docs/framing.svg)
 
-These sample widgets use the same artwork, scale and typography in each pair. In the square widgets, only the horizontal position of the image changes.
+SubjectFrame uses Apple Vision to find important parts of an image on device. Analyze it once, then ask for a crop at any size. Your app gets a rectangle to draw and, optionally, a place for a caption.
 
-| Centered aspect fill | SubjectFrame |
-| :---: | :---: |
-| <img src="docs/widgets/pipe-0.png" width="220" alt="Chihiro is cut off at the left edge"> | <img src="docs/widgets/pipe-1.png" width="220" alt="Chihiro and her outstretched arm are visible"> |
-| <img src="docs/widgets/pair-0.png" width="220" alt="Haku is at the right edge and Chihiro is outside the frame"> | <img src="docs/widgets/pair-1.png" width="220" alt="Haku and Chihiro fit together in the square"> |
+## Try it on your images
 
-In a wider widget, the same pipe scene already fits across the frame. Give SubjectFrame two possible label positions and it can move the text off Chihiro’s arm while keeping the crop identical.
+From a checkout on macOS 13 or later, run the [SwiftUI demo](Examples/Compare):
 
-| Fixed label | Choice of two corners |
-| :---: | :---: |
-| <img src="docs/widgets/wide-0.png" width="360" alt="Left label overlaps Chihiro’s arm"> | <img src="docs/widgets/wide-1.png" width="360" alt="Right label sits over the empty wall"> |
+```sh
+swift run --package-path Examples/Compare
+```
 
-Selected examples rendered with the same framing code before the package rename using [Spirited Away stills](https://www.ghibli.jp/works/chihiro/) © 2001 Studio Ghibli. The app supplies the gradient, rounded corners and text.
+Watch what happens to Mount Fuji's summit in the 9:16 frame. Switch on **Compare captions** to hold the crop still and move the title instead. Choose **Open image** to try your own photo.
 
 ## Installation
 
-Swift 6.2 · iOS 15+ · macOS 12+
+Swift 6.2 or later · iOS 15+ · macOS 12+
+
+In Xcode, add `https://github.com/samuelhe52/SubjectFrame.git` as a package dependency. For `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/samuelhe52/SubjectFrame.git", exact: "0.3.0")
+.package(url: "https://github.com/samuelhe52/SubjectFrame.git", .upToNextMinor(from: "0.3.0"))
 ```
 
-Link `SubjectFrameVision` and `SubjectFrame` in the app that analyzes images. An extension that reads saved analyses needs only `SubjectFrame`. Run Vision off the main thread on an upright bitmap and reuse the `Codable` analysis for different view sizes. A thumbnail works if it shows the same area as the original.
+Link both **SubjectFrame** and **SubjectFrameVision** in the app that analyzes images. A widget that reads saved analyses needs only **SubjectFrame**.
 
-## Frame an image
+## Frame an image in SwiftUI
+
+Run the analysis off the main thread when you load the image. Pass an upright `CGImage` with any rotation or mirroring already applied. A thumbnail works if it shows the whole image.
 
 ```swift
+import CoreGraphics
 import SubjectFrame
 import SubjectFrameVision
-import CoreGraphics
 
-func artworkCrop(image: CGImage, frame: CGSize) throws -> ArtworkCrop {
-    let analysis = try ArtworkAnalysis.analyze(image, includeAttentionGrid: false)
-    let size = CGSize(width: image.width, height: image.height)
-    return analysis.crop(imageSize: size, frameSize: frame)
+@concurrent
+func analyze(_ image: CGImage) async throws -> ArtworkAnalysis {
+    try ArtworkAnalysis.analyze(image)
 }
 ```
 
-SubjectFrame tries to keep detected subjects together when they fit. A narrow frame can still cut someone off.
+Call `try await analyze(image)` and keep the `Codable` result with the image. During layout, offset the image **before** clipping it.
 
-For a fixed label near the bottom, pass `hasBottomCaption: true`. This gives less weight to detail near the bottom when scoring vertical crops. It has no effect on horizontal crops or when a detected group fits.
+```swift
+import SwiftUI
+import SubjectFrame
+
+struct FramedImage: View {
+    let image: CGImage
+    let analysis: ArtworkAnalysis
+
+    var body: some View {
+        GeometryReader { proxy in
+            let frame = proxy.size
+            let source = CGSize(width: image.width, height: image.height)
+            let crop = analysis.crop(imageSize: source, frameSize: frame)
+
+            Image(decorative: image, scale: 1)
+                .resizable()
+                .scaledToFill()
+                .frame(width: frame.width, height: frame.height)
+                .offset(crop.offset(in: frame))
+                .clipped()
+        }
+    }
+}
+```
+
+In UIKit, set the image view's frame to `crop.imageFrame(in: frame)` and clip its parent. `crop.rect` describes the visible part of the **source image** in normalized, top-left coordinates.
+
+SubjectFrame keeps a detected group together when it fits. Otherwise it favors areas that draw attention, so a narrow crop can still cut someone off. With no usable observations the crop stays centered.
 
 ## Choose a caption position
 
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/widgets-mobile.webp">
+  <img src="docs/widgets.webp" alt="Watchlist widgets before and after framing. The squares bring Chihiro back into view. In the wide widget, the title moves from her arm to the empty wall on the right.">
+</picture>
+
+In the square widgets, only the image moves. In the wide widget, only the caption moves.
+
+Pass the bounds of one label at each allowed position, preferred position first. These rectangles are fractions of the **output frame**, measured from the top left.
+
 ```swift
-func captionedCrop(image: CGImage, frame: CGSize) throws -> ArtworkCrop {
-    let analysis = try ArtworkAnalysis.analyze(image)
-    let size = CGSize(width: image.width, height: image.height)
-    let left = CGRect(x: 0.06, y: 0.80, width: 0.40, height: 0.14)
-    let right = CGRect(x: 0.54, y: 0.80, width: 0.40, height: 0.14)
-    return analysis.crop(imageSize: size, frameSize: frame, captions: [left, right])
+let left = CGRect(x: 0.04, y: 0.60, width: 0.33, height: 0.31)
+let right = left.offsetBy(dx: 0.59, dy: 0)
+let positions = [left, right]
+let crop = analysis.crop(imageSize: source, frameSize: frame, captions: positions)
+let labelFrame = crop.captionIndex.map {
+    positions[$0].applying(CGAffineTransform(scaleX: frame.width, y: frame.height))
 }
 ```
 
-Pass the measured bounds of one label at each allowed position, normalized to the **output frame**. Put your preferred position first. If its center falls in the lower half, SubjectFrame applies the bottom-caption hint described above. Adding alternatives never changes the crop.
+Draw the label over the clipped frame. SubjectFrame estimates overlap, not text contrast. The first position wins close calls.
 
-`captionIndex` selects a position (`0` for left or `1` for right here). The first wins close calls. Selection estimates visual importance, not text legibility. If every position overlaps the subject, the label may still cover it. Use the default analysis for placement; the compact analysis in the first example always keeps the first position.
+If the preferred label is in the bottom half, SubjectFrame gives less weight to detail near the bottom when choosing a vertical crop. Adding alternatives never changes that crop.
 
-## Draw the result
+For a fixed bottom label, pass `hasBottomCaption: true` instead. If you never need to choose between positions, use `includeAttentionGrid: false` when analyzing the image to save cache space.
 
-All coordinates start at the top left. `rect` is the visible portion of the **source image**, normalized to its width and height. To draw the full image inside a clipped viewport, use `crop.imageFrame(in: frame)` or apply `crop.offset(in: frame)` after centered aspect fill. Draw the caption over the viewport, not the translated image.
+For the full API reference, open the package in Xcode and choose **Product > Build Documentation**.
+
+## Artwork
+
+[Hiroshige's pheasant](https://www.metmuseum.org/art/collection/search/56592) and [Hokusai's *Red Fuji*](https://www.metmuseum.org/art/collection/search/55736) are public-domain prints from The Metropolitan Museum of Art. The widget examples use [*Spirited Away* stills](https://www.ghibli.jp/works/chihiro/) © 2001 Hayao Miyazaki/Studio Ghibli, NDDTM.

@@ -3,9 +3,6 @@
   <desc id="description">A square, a wide banner and a portrait cut from Hiroshige's print. The centered crop loses the pheasant's head. SubjectFrame moves the crop up at the same scale.</desc>
   <style>
     text { font: 600 33px system-ui, sans-serif; text-anchor: middle; fill: #f6f4ec }
-    .size { transform: scaleY(1.000) }
-    .crop { transform: translateY(-235.760px) }
-    .marker { transform: translateY(-187.740px) }
     @media (prefers-reduced-motion: no-preference) {
     .size { animation: size 12s ease-in-out infinite }
     @keyframes size {
@@ -42,7 +39,7 @@
     <g class="size">
       <use xlink:href="#outline" stroke="#ffffff" stroke-dasharray="18 10" stroke-width="6"/>
     </g>
-    <g class="marker">
+    <g class="marker" transform="translate(0 -187.740)">
       <g class="size">
         <use xlink:href="#outline" stroke="#173532" stroke-width="12"/>
         <use xlink:href="#outline" stroke="#7de5c7" stroke-width="7"/>
@@ -53,6 +50,6 @@
     <g clip-path="url(#window)"><use xlink:href="#art" y="-423.500"/></g>
   </g>
   <g transform="translate(704 325)">
-    <g clip-path="url(#window)"><use xlink:href="#art" class="crop"/></g>
+    <g clip-path="url(#window)"><use xlink:href="#art" class="crop" transform="translate(0 -235.760)"/></g>
   </g>
 </svg>
