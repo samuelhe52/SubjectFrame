@@ -8,10 +8,20 @@
 import CoreGraphics
 import Foundation
 
+/// The part of an image to display and, optionally, where to place a caption.
+///
+/// To draw the image, use **one** of ``imageFrame(in:)`` or ``offset(in:)``
+/// and clip to the output frame. To extract pixels instead, use ``sourceRect(in:)``.
+/// All three use a top-left origin.
 public struct ArtworkCrop: Equatable, Sendable {
-  /// Visible rectangle normalized to the upright source, with a top-left origin.
+  /// The visible rectangle as fractions of the upright source image.
+  ///
+  /// For example, `(x: 0.5, y: 0, width: 0.5, height: 1)` shows the right half.
   public let rect: CGRect
-  /// Index in the original array, or `nil` if no caption has visible bounds.
+
+  /// The index in the original array of caption positions, or `nil` if none are visible.
+  ///
+  /// Draw the caption relative to the output frame, not the translated image.
   public let captionIndex: Int?
 
   /// Returns the visible part of the upright image in source coordinates.
@@ -28,14 +38,28 @@ public struct ArtworkCrop: Equatable, Sendable {
     rect.applying(CGAffineTransform(scaleX: imageSize.width, y: imageSize.height))
   }
 
-  /// Full, unclipped image in output points, with the top-left of the frame at zero.
+  /// Returns the drawing rectangle for the full image in the output frame.
+  ///
+  /// Pass the size used to choose the crop, or another size with the same
+  /// aspect ratio. The origin can be negative. Set the image view's frame
+  /// to this rectangle and clip its parent to the output bounds.
   public func imageFrame(in frameSize: CGSize) -> CGRect {
     let width = frameSize.width / rect.width
     let height = frameSize.height / rect.height
     return CGRect(x: -rect.minX * width, y: -rect.minY * height, width: width, height: height)
   }
 
-  /// Translation to apply after centered aspect fill, before clipping.
+  /// Returns the translation from centered aspect fill in the units of `frameSize`.
+  ///
+  /// Positive values move the image right or down. For a resizable SwiftUI
+  /// image, apply the offset before clipping:
+  ///
+  /// ```swift
+  /// image.scaledToFill()
+  ///     .frame(width: size.width, height: size.height)
+  ///     .offset(crop.offset(in: size))
+  ///     .clipped()
+  /// ```
   public func offset(in frameSize: CGSize) -> CGSize {
     CGSize(
       width: (0.5 - rect.midX) * frameSize.width / rect.width,
@@ -44,8 +68,20 @@ public struct ArtworkCrop: Equatable, Sendable {
 }
 
 extension ArtworkAnalysis {
-  /// The original widget composition. Prefer a fitting group, otherwise retain attention
-  /// with an edge taper and an optional lower-frame discount on vertical crops.
+  /// Chooses which part of the image to show at aspect fill.
+  ///
+  /// The crop keeps a ``group`` together when it fits. Otherwise, it favors
+  /// areas with more attention and falls back to a centered crop without
+  /// usable weights. It never zooms in beyond aspect fill.
+  ///
+  /// - Parameters:
+  ///   - imageSize: The upright source dimensions. Only the aspect ratio matters.
+  ///   - frameSize: The size of the visible area after clipping.
+  ///   - hasBottomCaption: Give less weight to content near the bottom when
+  ///     choosing a vertical crop. This doesn't reserve space, affect horizontal
+  ///     crops, or override a fitting group.
+  /// - Returns: A crop without a caption index. A nonpositive dimension
+  ///   returns the full image.
   public func crop(imageSize: CGSize, frameSize: CGSize, hasBottomCaption: Bool = false)
     -> ArtworkCrop
   {
@@ -120,9 +156,27 @@ extension ArtworkAnalysis {
     }
   }
 
-  /// Choose one caption position from normalized frame rectangles with a top-left origin.
-  /// The first visible position sets the framing and wins without an attention grid.
-  /// Empty, nonfinite and fully offscreen alternatives can't host a label.
+  /// Frames the image and chooses where to draw one caption.
+  ///
+  /// Put your preferred position first. If its center is at or below the
+  /// frame's midpoint, the crop uses the bottom-caption hint from
+  /// ``crop(imageSize:frameSize:hasBottomCaption:)``. Adding alternatives
+  /// doesn't move the image.
+  ///
+  /// An alternative must uncover more than 2.5% of the visible attention
+  /// to displace the preferred position. Without an ``attention`` grid,
+  /// the first visible position wins. This estimates overlap, not contrast
+  /// or legibility.
+  ///
+  /// - Parameters:
+  ///   - imageSize: The upright source dimensions.
+  ///   - frameSize: The size of the visible area after clipping.
+  ///   - captions: The caption's bounds at each allowed position, relative to
+  ///     the **output frame**. Divide `x` and `width` by the frame width,
+  ///     and `y` and `height` by its height. Measure from the top left.
+  ///     Empty, nonfinite and fully offscreen positions are skipped.
+  /// - Returns: A crop whose ``ArtworkCrop/captionIndex`` refers to the
+  ///   original array. With no visible positions, this is a plain crop.
   public func crop(imageSize: CGSize, frameSize: CGSize, captions: [CGRect]) -> ArtworkCrop {
     func isVisible(_ box: CGRect) -> Bool {
       box.size.width > 0 && box.size.height > 0 && !box.isInfinite

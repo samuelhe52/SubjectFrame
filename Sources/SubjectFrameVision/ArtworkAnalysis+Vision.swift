@@ -14,12 +14,28 @@ private enum AnalysisError: Error {
 }
 
 extension ArtworkAnalysis {
-  /// Largest edge supplied to Vision. File readers can downsample during decoding.
+  /// The longest edge, in pixels, of the thumbnail sent to Vision.
+  ///
+  /// When decoding with Image I/O, set `kCGImageSourceThumbnailMaxPixelSize`
+  /// to this value and `kCGImageSourceCreateThumbnailWithTransform` to `true`
+  /// to apply the file's orientation.
   public static let maximumPixelSize = 540
 
-  /// Run once off the main thread on a bitmap in display orientation. A successful analysis
-  /// can be empty. A failed Vision request throws so callers can choose whether to cache it.
-  /// Set `includeAttentionGrid` to false to save space when the caption position is fixed.
+  /// Finds subjects and visual attention in an upright bitmap using Apple Vision.
+  ///
+  /// This call runs synchronously on device. Run it off the main thread,
+  /// then cache the result rather than running Vision during layout.
+  /// Large images are downsampled to ``maximumPixelSize`` on the longest edge.
+  ///
+  /// - Parameters:
+  ///   - image: A bitmap in display orientation. Apply rotation or mirroring
+  ///     from file metadata first. An uncropped thumbnail works too.
+  ///   - includeAttentionGrid: Keep the two-dimensional grid for choosing
+  ///     between caption positions. Pass `false` for a smaller cache entry
+  ///     if the caption is fixed or absent. Both modes keep the same framing.
+  /// - Returns: A reusable analysis. Vision can succeed without detecting
+  ///   any subjects or usable attention. In that case, crops are centered.
+  /// - Throws: An error if thumbnail creation or a Vision request fails.
   public static func analyze(_ image: CGImage, includeAttentionGrid: Bool = true) throws -> Self {
     let objects = VNGenerateObjectnessBasedSaliencyImageRequest()
     objects.revision = VNGenerateObjectnessBasedSaliencyImageRequestRevision1
