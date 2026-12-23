@@ -105,6 +105,30 @@ struct ArtworkCropTests {
     }
   }
 
+  @Test func invisibleCaptionsCannotWinOrChangeFraming() {
+    let image = CGSize(width: 200, height: 400)
+    let analysis = ArtworkAnalysis(attention: map((16, 19)))
+    let bottom = CGRect(x: 0, y: 0.3, width: 1, height: 0.7)
+    let top = CGRect(x: 0, y: 0, width: 1, height: 0.1)
+    let fixed = analysis.crop(imageSize: image, frameSize: square, hasBottomCaption: true)
+    let plain = analysis.crop(imageSize: image, frameSize: square)
+    #expect(fixed.rect != plain.rect)
+
+    let invisible: [CGRect] = [
+      .zero, .null, .infinite, CGRect(x: 1, y: 0, width: 0.5, height: 1),
+      CGRect(x: CGFloat.nan, y: 0, width: 1, height: 1),
+      CGRect(x: 0, y: 0, width: 1, height: CGFloat.infinity),
+    ]
+    #expect(analysis.crop(imageSize: image, frameSize: square, captions: invisible) == plain)
+    for box in invisible {
+      let crop = analysis.crop(imageSize: image, frameSize: square, captions: [box, bottom, box, top])
+      #expect(crop.rect == fixed.rect)
+      #expect(crop.captionIndex == 3)
+      let compact = ArtworkAnalysis().crop(imageSize: image, frameSize: square, captions: [box, top])
+      #expect(compact.captionIndex == 1)
+    }
+  }
+
   @Test func extremePortraitAndStripFillWithoutZoomOrGaps() {
     let analysis = ArtworkAnalysis(attention: map((0, 1), (33, 31)))
     let landscape = CGSize(width: 1920, height: 1080)

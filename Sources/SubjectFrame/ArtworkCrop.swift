@@ -11,7 +11,7 @@ import Foundation
 public struct ArtworkCrop: Equatable, Sendable {
   /// Visible rectangle normalized to the upright source, with a top-left origin.
   public let rect: CGRect
-  /// Selected index in the caller's caption alternatives, or nil if none were offered.
+  /// Index in the original array, or `nil` if no caption has visible bounds.
   public let captionIndex: Int?
 
   /// Full, unclipped image in output points, with the top-left of the frame at zero.
@@ -107,16 +107,22 @@ extension ArtworkAnalysis {
   }
 
   /// Choose one caption position from normalized frame rectangles with a top-left origin.
-  /// The first position sets the framing: a center in the lower half requests bottom space.
-  /// Alternatives never move the image. Without an attention grid the first position wins.
+  /// The first visible position sets the framing and wins without an attention grid.
+  /// Empty, nonfinite and fully offscreen alternatives can't host a label.
   public func crop(imageSize: CGSize, frameSize: CGSize, captions: [CGRect]) -> ArtworkCrop {
-    guard let first = captions.first else {
+    func isVisible(_ box: CGRect) -> Bool {
+      box.size.width > 0 && box.size.height > 0 && !box.isInfinite
+        && box.maxX.isFinite && box.maxY.isFinite && !box.intersection(Self.unit).isEmpty
+    }
+
+    guard let firstIndex = captions.firstIndex(where: isVisible) else {
       return crop(imageSize: imageSize, frameSize: frameSize)
     }
+    let first = captions[firstIndex]
     let base = crop(imageSize: imageSize, frameSize: frameSize, hasBottomCaption: first.midY >= 0.5)
       .rect
-    let preferred = ArtworkCrop(rect: base, captionIndex: 0)
-    guard captions.count > 1, imageSize.width > 0, imageSize.height > 0,
+    let preferred = ArtworkCrop(rect: base, captionIndex: firstIndex)
+    guard firstIndex + 1 < captions.count, imageSize.width > 0, imageSize.height > 0,
       frameSize.width > 0, frameSize.height > 0,
       let attention, attention.count == Self.gridSize * Self.gridSize
     else { return preferred }
@@ -133,9 +139,10 @@ extension ArtworkAnalysis {
     let initial = covered(first)
     guard initial > 0 else { return preferred }
     var bestWeight = initial - 0.025 * Self.weight(in: base, grid: attention)
-    var bestIndex = 0
-    for index in 1..<captions.count {
+    var bestIndex = firstIndex
+    for index in (firstIndex + 1)..<captions.count {
       if bestWeight <= 0 { break }
+      guard isVisible(captions[index]) else { continue }
       let weight = covered(captions[index])
       if weight < bestWeight {
         bestWeight = weight
