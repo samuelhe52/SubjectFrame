@@ -129,6 +129,23 @@ struct ArtworkCropTests {
     }
   }
 
+  @Test func sourceRectScalesTheVisibleRegionToTheOriginalBitmap() {
+    let analysis = ArtworkAnalysis(attention: map((33, 0)))
+    let trailing = analysis.crop(imageSize: wide, frameSize: square)
+    let top = analysis.crop(imageSize: CGSize(width: 200, height: 400), frameSize: square)
+    #expect(
+      trailing.sourceRect(in: CGSize(width: 2400, height: 1200))
+        == CGRect(x: 1200, y: 0, width: 1200, height: 1200))
+    #expect(
+      top.sourceRect(in: CGSize(width: 1200, height: 2400))
+        == CGRect(x: 0, y: 0, width: 1200, height: 1200))
+
+    let centered = ArtworkAnalysis().crop(imageSize: wide, frameSize: square)
+    #expect(
+      centered.sourceRect(in: CGSize(width: 802, height: 401))
+        == CGRect(x: 200.5, y: 0, width: 401, height: 401))
+  }
+
   @Test func extremePortraitAndStripFillWithoutZoomOrGaps() {
     let analysis = ArtworkAnalysis(attention: map((0, 1), (33, 31)))
     let landscape = CGSize(width: 1920, height: 1080)

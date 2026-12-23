@@ -14,6 +14,20 @@ public struct ArtworkCrop: Equatable, Sendable {
   /// Index in the original array, or `nil` if no caption has visible bounds.
   public let captionIndex: Int?
 
+  /// Returns the visible part of the upright image in source coordinates.
+  ///
+  /// Pass the original pixel dimensions, even if you analyzed a thumbnail.
+  /// The rectangle starts at the top left and may have fractional edges.
+  /// To display the full image behind a clip instead, use ``imageFrame(in:)``.
+  ///
+  /// ```swift
+  /// let pixels = CGSize(width: image.width, height: image.height)
+  /// let detail = image.cropping(to: crop.sourceRect(in: pixels))
+  /// ```
+  public func sourceRect(in imageSize: CGSize) -> CGRect {
+    rect.applying(CGAffineTransform(scaleX: imageSize.width, y: imageSize.height))
+  }
+
   /// Full, unclipped image in output points, with the top-left of the frame at zero.
   public func imageFrame(in frameSize: CGSize) -> CGRect {
     let width = frameSize.width / rect.width
