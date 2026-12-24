@@ -103,6 +103,10 @@ For a fixed bottom label, pass `hasBottomCaption: true` instead. If you never ne
 
 For the full API reference, open the package in Xcode and choose **Product > Build Documentation**.
 
-## Artwork
+## License
+
+SubjectFrame's code and documentation are licensed under the [MIT License](LICENSE). The license does not cover the third-party artwork below.
+
+### Artwork
 
 [Hiroshige's pheasant](https://www.metmuseum.org/art/collection/search/56592) and [Hokusai's *Red Fuji*](https://www.metmuseum.org/art/collection/search/55736) are public-domain prints from The Metropolitan Museum of Art. The widget examples use [*Spirited Away* stills](https://www.ghibli.jp/works/chihiro/) © 2001 Hayao Miyazaki/Studio Ghibli, NDDTM.
