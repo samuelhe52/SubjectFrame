@@ -23,7 +23,7 @@ Swift 6.2 or later · iOS 15+ · macOS 12+
 In Xcode, add `https://github.com/samuelhe52/SubjectFrame.git` as a package dependency. For `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/samuelhe52/SubjectFrame.git", .upToNextMinor(from: "0.3.0"))
+.package(url: "https://github.com/samuelhe52/SubjectFrame.git", .upToNextMinor(from: "0.4.0"))
 ```
 
 Link both **SubjectFrame** and **SubjectFrameVision** in the app that analyzes images. A widget that reads saved analyses needs only **SubjectFrame**.
