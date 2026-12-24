@@ -1,5 +1,8 @@
 # SubjectFrame
 
+[![Swift versions](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fsamuelhe52%2FSubjectFrame%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/samuelhe52/SubjectFrame)
+[![Platforms](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fsamuelhe52%2FSubjectFrame%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/samuelhe52/SubjectFrame/builds)
+
 **Aspect fill for Swift.** The subject doesn't have to be in the middle.
 
 ![Hiroshige's original print alongside two crops. Centering cuts off the pheasant's head. SubjectFrame shifts the crop up at the same scale.](docs/framing.svg)
@@ -26,7 +29,7 @@ In Xcode, add `https://github.com/samuelhe52/SubjectFrame.git` as a package depe
 .package(url: "https://github.com/samuelhe52/SubjectFrame.git", .upToNextMinor(from: "0.4.0"))
 ```
 
-Link both **SubjectFrame** and **SubjectFrameVision** in the app that analyzes images. A widget that reads saved analyses needs only **SubjectFrame**.
+Link both [SubjectFrame](https://swiftpackageindex.com/samuelhe52/SubjectFrame/~/documentation/subjectframe) and [SubjectFrameVision](https://swiftpackageindex.com/samuelhe52/SubjectFrame/~/documentation/subjectframevision) in the app that analyzes images. A widget that reads saved analyses needs only **SubjectFrame**.
 
 ## Frame an image in SwiftUI
 
@@ -101,7 +104,7 @@ If the preferred label is in the bottom half, SubjectFrame gives less weight to 
 
 For a fixed bottom label, pass `hasBottomCaption: true` instead. If you never need to choose between positions, use `includeAttentionGrid: false` when analyzing the image to save cache space.
 
-For the full API reference, open the package in Xcode and choose **Product > Build Documentation**.
+To browse the API reference offline, open the package in Xcode and choose **Product > Build Documentation**.
 
 ## License
 
